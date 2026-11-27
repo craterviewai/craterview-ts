@@ -134,6 +134,7 @@ const METHODS: Record<string, (cv: CraterView, args: any[]) => Promise<unknown>>
   webhook_secret: (cv) => cv.webhookSecret(),
   rotate_webhook_secret: (cv) => cv.rotateWebhookSecret(),
   quote: (cv, args) => cv.quote(args[0], args[1], { inputWidth: args[2], inputHeight: args[3] }),
+  upload_from_job: (cv, args) => cv.uploadFromJob(args[0]),
 };
 
 describe.skipIf(!shared)("wire contract: account", () => {
@@ -142,7 +143,7 @@ describe.skipIf(!shared)("wire contract: account", () => {
       const isDelete = testCase.expect.method === "DELETE";
       const calls = stub(isDelete ? 204 : 200, {
         secret: "cvwh_x", id: "key_1", key: "cv_x", prefix: "cv_x",
-        name: "api", data: [], has_more: false,
+        name: "api", input_key: "inputs/x", data: [], has_more: false,
       });
 
       const cv = new CraterView({ apiKey: "k", baseUrl: "http://gateway.test" });

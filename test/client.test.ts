@@ -10,7 +10,7 @@
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
-  CraterView, CraterViewError, JobFailed, RateLimited, newIdempotencyKey, sniffType,
+  CraterView, CraterViewError, Job, JobFailed, RateLimited, newIdempotencyKey, sniffType,
 } from "../index";
 
 interface Call { url: string; init: RequestInit }
@@ -460,6 +460,27 @@ describe("the declared size", () => {
 });
 
 describe("run", () => {
+  it("sends a finished job's result on rather than uploading it again", async () => {
+    const calls = stubFetch([
+      { body: { input_key: "inputs/next", download_url: "http://storage.test/get" } },
+      { body: { id: JOB_ID, model: "cv-denoise-v1", status: "succeeded",
+                result: { output: { url: "http://x" } } } },
+    ]);
+    const enhanced = new Job({ id: JOB_ID, model: "cv-enhance-v3", status: "succeeded",
+                               result: { output: { url: "http://x", width: 2000, height: 1000 } },
+                             } as ConstructorParameters<typeof Job>[0]);
+
+    await client("k").run(enhanced, { model: "cv-denoise-v1" });
+
+    // Two requests and no PUT: the result is copied inside storage, never downloaded.
+    expect(calls.length).toBe(2);
+    expect(calls[0]!.url).toBe("http://gateway.test/v1/uploads/from-job");
+    expect(JSON.parse(calls[0]!.init.body as string)).toEqual({ job_id: JOB_ID });
+    const submitted = JSON.parse(calls[1]!.init.body as string);
+    expect(submitted.input_key).toBe("inputs/next");
+    expect(submitted.input_megapixels).toBe(2);
+  });
+
   it("uploads, submits and returns a settled job in one call", async () => {
     const calls = stubFetch([
       { body: { input_key: "inputs/abc", upload_url: "http://storage.test/put" } },

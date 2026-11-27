@@ -181,6 +181,16 @@ describe("live server", () => {
     expect(job.contentType).toBe("image/png");
   }));
 
+  live("echo: sends a finished job's result on to another job", withImages("echo: sends a finished job's result on to another job", async () => {
+    // The result is copied inside storage and run again, so the second job is handed exactly
+    // the picture the first returned.
+    const client = cv();
+    const first = await client.run(image("0030.jpg", "image/jpeg"), { model: "echo", scale: 2 });
+    const second = await client.run(first, { model: "echo" });
+    expect(second.succeeded).toBe(true);
+    expect([second.outputWidth, second.outputHeight]).toEqual([first.outputWidth, first.outputHeight]);
+  }));
+
   live("echo: surfaces a server-side failure as JobFailed", withImages("echo: surfaces a server-side failure as JobFailed", async () => {
     // `fail: public` is echo's own way to fail as a mistake in the request does.
     await expect(

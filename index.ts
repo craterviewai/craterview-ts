@@ -18,7 +18,7 @@ import { imageSize } from "image-size";
 // Mirrored from package.json, which is the number a release bumps. It cannot be imported
 // from there — this ships as TypeScript, so the import would have to resolve in the
 // consumer's toolchain — so test/version.test.ts asserts the two agree.
-export const VERSION = "0.4.52";
+export const VERSION = "0.4.59";
 const DEFAULT_BASE_URL = "https://api.craterview.ai";
 // The server rejects a longer wait outright, so asking for one costs a 422 rather than the
 // wait you asked for. `run()` clamps to this rather than letting that happen.
@@ -878,6 +878,12 @@ export class CraterView {
   // long-lived client uploading thousands of files keeps the most recent few hundred.
   private readonly sizes = new Map<string, number>();
 
+  /** Remembers what `submit()` declares for a key, the oldest let go past a few hundred. */
+  private remember(inputKey: string, megapixels: number): void {
+    if (this.sizes.size >= 512) this.sizes.delete(this.sizes.keys().next().value!);
+    this.sizes.set(inputKey, megapixels);
+  }
+
   constructor(options: CraterViewOptions = {}) {
     this.baseUrl = (options.baseUrl ?? DEFAULT_BASE_URL).replace(/\/$/, "");
     this.timeoutMs = options.timeoutMs ?? 60_000;
@@ -996,11 +1002,34 @@ export class CraterView {
     });
     if (!put.ok) throw new CraterViewError(`upload failed: ${put.status}`, put.status);
     const megapixels = await megapixelsOf(blob);
-    if (megapixels) {
-      if (this.sizes.size >= 512) this.sizes.delete(this.sizes.keys().next().value!);
-      this.sizes.set(slot.input_key, megapixels);
-    }
+    if (megapixels) this.remember(slot.input_key, megapixels);
     return slot.input_key;
+  }
+
+  /**
+   * A finished job's result as a new upload, made in storage without downloading it: its key,
+   * for `submit()`, as `upload()` returns one.
+   *
+   * This is how to run another model on a result. A model that marks its result works from a
+   * result sent on this way as it was before CraterView.ai's marks, so the new result carries
+   * one mark, and its Content Credential names the earlier result as what it came from. A
+   * result downloaded and passed to `upload()` is a new file instead, and is marked over its
+   * marks.
+   *
+   * `job` is a `Job` or its `id`: a job of this account's that succeeded, whose pictures have
+   * not been deleted. The new upload is a file of its own, deleted a day after it was made as
+   * every upload is, and it counts towards the same allowance as `upload()`. Anything that is
+   * not a job id throws a `CraterViewError` without a request being made.
+   */
+  async uploadFromJob(job: Job | string): Promise<string> {
+    const id = issued("job", job instanceof Job ? job.id : job, "job");
+    const answer = await this.request<{ input_key: string }>(
+      "POST", "/v1/uploads/from-job", { job_id: id });
+    // The result's size, where the job says it, declared at submit as an upload's is.
+    if (job instanceof Job && job.outputWidth && job.outputHeight) {
+      this.remember(answer.input_key, job.outputWidth * job.outputHeight / 1_000_000);
+    }
+    return answer.input_key;
   }
 
   /**
@@ -1232,7 +1261,9 @@ export class CraterView {
   }
 
   /**
-   * Upload, submit and wait, in one call — the common case. Uses server-side waiting
+   * Upload, submit and wait, in one call — the common case. `image` is the file's bytes, or a
+   * finished `Job`, whose result is sent on with `uploadFromJob()` rather than downloaded and
+   * uploaded again: `cv.run(enhanced, { model: "cv-faces-v1" })`. Uses server-side waiting
    * first so a fast job costs a single round trip, then polls for anything slower. The
    * server is asked to hold the submission for at most half this client's own `timeoutMs`,
    * so its answer arrives before the client stops listening for it.
@@ -1247,11 +1278,12 @@ export class CraterView {
    * the API's own 503, which it answers before anything is recorded, the error says so in its
    * words.
    */
-  async run(image: Blob | ArrayBuffer | Uint8Array,
+  async run(image: Blob | ArrayBuffer | Uint8Array | Job,
                 options: SubmitOptions & { timeoutMs?: number } = {}): Promise<Job> {
     const { timeoutMs = 600_000, wait = MAX_SERVER_WAIT, idempotencyKey = newIdempotencyKey(),
             ...rest } = options;
-    const inputKey = await this.upload(image);
+    const inputKey = image instanceof Job
+      ? await this.uploadFromJob(image) : await this.upload(image);
     const submitted = () => this.submit(inputKey, {
       ...rest, idempotencyKey, wait: Math.min(wait, this.timeoutMs / 2000) });
     let job: Job;

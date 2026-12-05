@@ -1,6 +1,6 @@
 ---
 name: enhance
-description: Sharpen, enlarge, denoise, repair or check a photograph with CraterView.ai's hosted tools (upload_photo, view_photo, enhance_photo, denoise_photo, restore_photo, make_headshot, redraw_small_faces, check_content, check_real, check_mark, quote, get_job) — "upscale this", "make it less blurry", "fix this old photo", "was this made by AI?", "was this made with CraterView.ai?" — and see the account's balance and past jobs. Use when the CraterView.ai server is connected; if the user wants to call the API from their own code instead, the craterview-api plugin is the one.
+description: Sharpen, enlarge, denoise, repair or check a photograph with CraterView.ai's hosted tools (upload_photo, view_photo, enhance_photo, denoise_photo, restore_photo, make_headshot, redraw_small_faces, convert_photo, check_content, check_real, check_mark, quote, get_job) — "upscale this", "make it less blurry", "fix this old photo", "was this made by AI?", "was this made with CraterView.ai?" — and see the account's balance and past jobs. Use when the CraterView.ai server is connected; if the user wants to call the API from their own code instead, the craterview-api plugin is the one.
 ---
 
 # Enhance an image with CraterView.ai
@@ -15,6 +15,8 @@ The server's tools:
 - `enhance_photo`, `denoise_photo`, `restore_photo`, `make_headshot`, `redraw_small_faces` —
   one tool per task: run that task on one image. Most images finish inside the call, with links
   in `job.result.output`.
+- `convert_photo` — return a TIFF or HEIC image as a PNG, with the picture unchanged; nothing is
+  drawn. A run like the tools above, so it waits for the user's go-ahead too.
 - `check_content`, `check_real`, `check_mark` — check one image, changing nothing. The answer is
   in `job.result`. `check_mark` says whether CraterView.ai made or changed the image.
 - `quote` — what a job would charge for an image, and the settings its tool would send, without

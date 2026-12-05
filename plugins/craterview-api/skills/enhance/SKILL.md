@@ -1,6 +1,6 @@
 ---
 name: enhance
-description: Call the CraterView.ai image enhancement API from code — upscale, sharpen, denoise, repair a damaged print, make a headshot, redraw small faces in a group photo, screen an image against the content policy, tell whether a photo was made by AI, or check whether CraterView.ai made or changed an image — using the Python or TypeScript client, or the HTTP API directly. Covers getting an API key, the upload-submit-collect flow, retries, webhooks and cost. Use when writing or running code against the API; if the CraterView.ai MCP server is connected and the user just wants an image enhanced, the craterview plugin is the one.
+description: Call the CraterView.ai image enhancement API from code — upscale, sharpen, denoise, repair a damaged print, make a headshot, redraw small faces in a group photo, screen an image against the content policy, tell whether a photo was made by AI, check whether CraterView.ai made or changed an image, or convert a TIFF or HEIC photo to PNG — using the Python or TypeScript client, or the HTTP API directly. Covers getting an API key, the upload-submit-collect flow, retries, webhooks and cost. Use when writing or running code against the API; if the CraterView.ai MCP server is connected and the user just wants an image enhanced, the craterview plugin is the one.
 ---
 
 # Call the CraterView.ai API
@@ -154,10 +154,11 @@ print, a headshot, a check.
 | An image screened against the content policy, unchanged | `cv-content-check-v1`, Content Check | — |
 | To know whether an image was generated rather than captured, unchanged | `cv-real-check-v2`, Real Check | An estimate, not a certificate: do not act on `uncertain` either way, and `real` means no sign was found, not that the image is untouched. A restored or enhanced photograph can read as `generated` |
 | To know whether CraterView.ai made or changed an image | `cv-mark-check-v1`, Mark Check | `not_found` is not proof: a screenshot drops the credential and heavy editing can remove the watermark |
+| A TIFF or HEIC photo as a PNG every browser shows, the picture unchanged | `cv-convert-v1`, Convert to PNG | — |
 | The plumbing proved before anything is spent — the first call, a new integration, a test suite | `echo`, Echo | No app offers it |
 
-Every image model takes `output_format`, and all but `echo` `quality`; the catalogue says what
-each format can hold. Bit depth and colour come back as sent, so a 16-bit PNG stays 16-bit. The
+Every image model but `cv-convert-v1`, which always returns a PNG, takes `output_format`, and
+all but it and `echo` take `quality`; the catalogue says what each format can hold. Bit depth and colour come back as sent, so a 16-bit PNG stays 16-bit. The
 catalogue is the authority on all of this.
 
 Each model refuses a parameter it does not publish — a `scale` sent to `cv-denoise-v1` is a

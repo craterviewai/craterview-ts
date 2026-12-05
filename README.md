@@ -51,6 +51,8 @@ Each model has its own page on the site:
   `cv-mark-check-v1` reads the marks on every image CraterView.ai makes or changes.
 - [AI content moderation for images](https://craterview.ai/features/content-moderation):
   `cv-content-check-v1` screens an image against the content policy.
+- [Convert a TIFF or HEIC photo to PNG](https://craterview.ai/features/convert-to-png):
+  `cv-convert-v1` returns the photo as a PNG every browser shows, with the picture unchanged.
 
 [All features](https://craterview.ai/features) are on one page. What each model costs, its
 limits and its parameters are in the catalogue: `cv.models()`.
